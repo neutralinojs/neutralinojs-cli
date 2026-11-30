@@ -32,12 +32,22 @@ async function createAsarFile() {
     });
 
     if (extensionsDir && fs.existsSync(extensionsDir)) {
+        const exclude = configObj.cli.extensionsExclude && new RegExp(configObj.cli.extensionsExclude);
         await fse.copy(`./${extensionsDir}`, `${buildDir}/${binaryName}/${extensionsDir}`, {
             overwrite: true,
-            filter: configObj.cli.extensionsExclude
-                && ((src) =>
-                    (!new RegExp(configObj.cli.extensionsExclude).test(src))
-                )
+            filter: async (src, dest) => {
+                if (exclude && exclude.test(src)) return false;
+
+                // fs-extra rejects overwriting a symlink with the same target.
+                try {
+                    const destTarget = await fs.promises.readlink(dest);
+                    return await fs.promises.readlink(src) !== destTarget;
+                }
+                catch (error) {
+                    if (['ENOENT', 'EINVAL', 'UNKNOWN'].includes(error.code)) return true;
+                    throw error;
+                }
+            }
         });
     }
 
