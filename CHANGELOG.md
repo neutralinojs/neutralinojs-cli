@@ -6,6 +6,9 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 
 ## Unreleased
 
+### Bugfixes/improvements
+- Skip waiting for the frontend development server when `cli.frontendLibrary.waitTimeout` is `0`.
+
 ## v11.8.0
 
 ### Core: Runner
