@@ -131,7 +131,9 @@ module.exports.containsFrontendLibApp = () => {
 module.exports.waitForFrontendLibApp = async () => {
     let configObj = config.get();
     let devUrlString = configObj.cli && configObj.cli.frontendLibrary ? configObj.cli.frontendLibrary.devUrl : undefined;
-    let timeout = (configObj.cli && configObj.cli.frontendLibrary && configObj.cli.frontendLibrary.waitTimeout) || 30000;
+    let timeout = configObj.cli && configObj.cli.frontendLibrary && configObj.cli.frontendLibrary.waitTimeout;
+    if (timeout === 0) return;
+
     let url = new URL(devUrlString);
     let portString = url.port;
     let port = portString ? Number.parseInt(portString) : getPortByProtocol(url.protocol)
@@ -145,7 +147,7 @@ module.exports.waitForFrontendLibApp = async () => {
     }, 2500);
 
     try {
-        await tpu.waitUntilUsedOnHost(port, url.hostname, 200, timeout);
+        await tpu.waitUntilUsedOnHost(port, url.hostname, 200, timeout || 30000);
     }
     catch(e) {
         utils.error(`Timeout exceeded while waiting till local TCP port: ${port}`);
