@@ -10,6 +10,15 @@ describe('Run neu create command and its options', () => {
             assert.equal(output.status, 0);
             assert.ok(typeof output.data == 'string');
             assert.ok(output.data.includes('Usage: neu create [options] <binaryName>'));
+            assert.ok(output.data.includes('neu create my_app'));
+        });
+        it('shows usage and an example when the app name is missing', () => {
+            let output = runner.run('neu create');
+
+            assert.equal(output.status, 1);
+            assert.ok(output.error.includes("missing required argument 'binaryName'"));
+            assert.ok(output.error.includes('Usage: neu create [options] <binaryName>'));
+            assert.ok(output.error.includes('neu create my_app'));
         });
     });
     describe('Test neu test app creation', () => {
