@@ -6,6 +6,9 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 
 ## Unreleased
 
+### Bugfixes/improvements
+- Show usage and an example when `neu create` is missing the app name.
+
 ## v11.8.0
 
 ### Core: Runner
