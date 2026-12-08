@@ -21,9 +21,17 @@ let getRemoteLatestVersion = (repo) => {
                 if (response.statusCode != 200) {
                     return reject();
                 }
-                let apiRes = JSON.parse(body);
-                let version = apiRes.tag_name.replace('v', '');
-                resolve(version);
+                try {
+                    let apiRes = JSON.parse(body);
+                    if (!apiRes || typeof apiRes.tag_name !== 'string' || !apiRes.tag_name.trim()) {
+                        return reject(new Error('Invalid release tag'));
+                    }
+                    let version = apiRes.tag_name.replace('v', '');
+                    resolve(version);
+                }
+                catch (error) {
+                    reject(error);
+                }
             });
             response.on('error', () => {
                 reject();
