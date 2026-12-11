@@ -8,6 +8,7 @@ const frontendlib = require('./frontendlib');
 const hostproject = require('./hostproject');
 const utils = require('../utils');
 const {patchWindowsExecutable} = require('./exepatch');
+const os = require('os');
 const path = require('path');
 const {inject} = require('postject');
 
@@ -22,44 +23,48 @@ async function createAsarFile() {
     const binaryName = configObj.cli.binaryName;
     const buildDir = configObj.cli.distributionPath ? utils.trimPath(configObj.cli.distributionPath) : 'dist';
 
-    fs.mkdirSync(`.tmp`, { recursive: true });
-    await fse.copy(`./${resourcesDir}`, `.tmp/${resourcesDir}`, {
-        overwrite: true,
-        filter: configObj.cli.resourcesExclude
-            && ((src) =>
-                (!new RegExp(configObj.cli.resourcesExclude).test(src))
-            )
-    });
-
-    if (extensionsDir && fs.existsSync(extensionsDir)) {
-        await fse.copy(`./${extensionsDir}`, `${buildDir}/${binaryName}/${extensionsDir}`, {
+    const stagingDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'neu-build-'));
+    try {
+        await fse.copy(`./${resourcesDir}`, path.join(stagingDir, resourcesDir), {
             overwrite: true,
-            filter: configObj.cli.extensionsExclude
+            filter: configObj.cli.resourcesExclude
                 && ((src) =>
-                    (!new RegExp(configObj.cli.extensionsExclude).test(src))
+                    (!new RegExp(configObj.cli.resourcesExclude).test(src))
                 )
         });
-    }
 
-    await fse.copy(`${constants.files.configFile}`, `.tmp/neutralino.config.json`, { overwrite: true });
-    
-    if (clientLibrary) {
-        let typesFile = clientLibrary.replace(/.js$/, '.d.ts');
-        await fse.copy(`./${clientLibrary}`, `.tmp/${clientLibrary}`, { overwrite: true });
-        if (fs.existsSync(`.tmp/${typesFile}`)) {
-            fse.removeSync(`.tmp/${typesFile}`);
+        if (extensionsDir && fs.existsSync(extensionsDir)) {
+            await fse.copy(`./${extensionsDir}`, `${buildDir}/${binaryName}/${extensionsDir}`, {
+                overwrite: true,
+                filter: configObj.cli.extensionsExclude
+                    && ((src) =>
+                        (!new RegExp(configObj.cli.extensionsExclude).test(src))
+                    )
+            });
         }
-    }
 
-    if(icon) {
-        await fse.copy(`./${icon}`, `.tmp/${icon}`, {overwrite: true});
-    }
+        await fse.copy(`${constants.files.configFile}`, path.join(stagingDir, 'neutralino.config.json'), { overwrite: true });
 
-    let resourceFile = constants.files.resourceFile;
-    if(hostproject.hasHostProject()) {
-        resourceFile = `bin/${resourceFile}`;
+        if (clientLibrary) {
+            let typesFile = clientLibrary.replace(/.js$/, '.d.ts');
+            await fse.copy(`./${clientLibrary}`, path.join(stagingDir, clientLibrary), { overwrite: true });
+            if (fs.existsSync(path.join(stagingDir, typesFile))) {
+                fse.removeSync(path.join(stagingDir, typesFile));
+            }
+        }
+
+        if(icon) {
+            await fse.copy(`./${icon}`, path.join(stagingDir, icon), {overwrite: true});
+        }
+
+        let resourceFile = constants.files.resourceFile;
+        if(hostproject.hasHostProject()) {
+            resourceFile = `bin/${resourceFile}`;
+        }
+        await asar.createPackage(stagingDir, `${buildDir}/${binaryName}/${resourceFile}`);
+    } finally {
+        await fse.remove(stagingDir);
     }
-    await asar.createPackage('.tmp', `${buildDir}/${binaryName}/${resourceFile}`);
 }
 
 function patchMachoUniversalSentinel(binaryPath, isBeforeInjection) {
@@ -221,7 +226,6 @@ module.exports.bundleApp = async (options = {}) => {
             await zl.archiveFolder(`${buildDir}/${binaryName}`, `${buildDir}/${binaryName}-release.zip`);
         }
       
-        utils.clearDirectory('.tmp');
         if (options.embedResources) {
             utils.clearDirectory(`${buildDir}/${binaryName}/${constants.files.resourceFile}`);
         }
