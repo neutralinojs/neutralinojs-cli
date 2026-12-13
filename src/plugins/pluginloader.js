@@ -17,19 +17,39 @@ const validatePluginName = (pluginName) => {
   return pluginName;
 };
 
+const resolveNpmCommand = (args) => {
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  const npmCli = candidates.find(
+    (candidate) => candidate && candidate.endsWith('.js') && fs.existsSync(candidate)
+  );
+  if (npmCli) {
+    return { command: process.execPath, commandArgs: [npmCli, ...args] };
+  }
+  if (process.platform !== 'win32') {
+    return { command: 'npm', commandArgs: args };
+  }
+  throw new Error('Unable to locate npm-cli.js for safe execution without a shell.');
+};
+
 const runNpm = (args, cwd) => {
   return new Promise((resolve, reject) => {
-    execFile(
-      'npm',
-      args,
-      { cwd, shell: process.platform === 'win32' },
-      (err, stdout, stderr) => {
-        if (err) {
-          return reject(stderr || err.message);
-        }
-        resolve(stdout);
+    let command;
+    let commandArgs;
+    try {
+      ({ command, commandArgs } = resolveNpmCommand(args));
+    } catch (err) {
+      return reject(err.message);
+    }
+    execFile(command, commandArgs, { cwd, shell: false }, (err, stdout, stderr) => {
+      if (err) {
+        return reject(stderr || err.message);
       }
-    );
+      resolve(stdout);
+    });
   });
 };
 

@@ -1,5 +1,7 @@
 const assert = require('assert')
 const childProcess = require('child_process')
+const fs = require('fs')
+const os = require('os')
 const path = require('path')
 
 describe('pluginloader command injection protection', () => {
@@ -62,6 +64,15 @@ describe('pluginloader command injection protection', () => {
     'foo\necho injected',
   ]
 
+  const extractNpmArgs = call => {
+    if (call.file === process.execPath) {
+      assert.ok(call.args[0].endsWith('.js'))
+      return call.args.slice(1)
+    }
+    assert.strictEqual(call.file, 'npm')
+    return call.args
+  }
+
   it('rejects malicious plugin names in add() without invoking npm', async () => {
     for (const badInput of maliciousInputs) {
       await assert.rejects(
@@ -82,7 +93,7 @@ describe('pluginloader command injection protection', () => {
     assert.strictEqual(recordedCalls.length, 0)
   })
 
-  it('accepts valid unscoped, scoped, and versioned package names via execFile args', async () => {
+  it('accepts valid unscoped, scoped, and versioned package names with shell: false', async () => {
     const validInputs = [
       'neutralino-plugin-demo',
       '@neutralinojs/appify',
@@ -96,8 +107,11 @@ describe('pluginloader command injection protection', () => {
 
     assert.strictEqual(recordedCalls.length, validInputs.length)
     validInputs.forEach((pkg, idx) => {
-      assert.strictEqual(recordedCalls[idx].file, 'npm')
-      assert.deepStrictEqual(recordedCalls[idx].args, ['install', pkg])
+      assert.strictEqual(recordedCalls[idx].options.shell, false)
+      assert.deepStrictEqual(extractNpmArgs(recordedCalls[idx]), [
+        'install',
+        pkg,
+      ])
       assert.strictEqual(
         path.resolve(recordedCalls[idx].options.cwd),
         path.resolve(__dirname, '../'),
@@ -106,11 +120,45 @@ describe('pluginloader command injection protection', () => {
 
     await pluginloader.remove('@neutralinojs/appify')
     const lastCall = recordedCalls[recordedCalls.length - 1]
-    assert.strictEqual(lastCall.file, 'npm')
-    assert.deepStrictEqual(lastCall.args, [
+    assert.strictEqual(lastCall.options.shell, false)
+    assert.deepStrictEqual(extractNpmArgs(lastCall), [
       'uninstall',
       '--save',
       '@neutralinojs/appify',
     ])
+  })
+
+  it('handles local plugin paths with spaces safely in addTest() with shell: false', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'neu plugin test '))
+    const pluginDir = path.join(tmpRoot, 'my & spaced plugin')
+    fs.mkdirSync(pluginDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(pluginDir, 'package.json'),
+      JSON.stringify({ name: 'spaced-test-plugin', version: '1.0.0' }),
+    )
+
+    try {
+      await pluginloader.addTest(pluginDir)
+
+      assert.strictEqual(recordedCalls.length, 2)
+      assert.strictEqual(recordedCalls[0].options.shell, false)
+      assert.strictEqual(
+        path.resolve(recordedCalls[0].options.cwd),
+        path.resolve(pluginDir),
+      )
+      assert.deepStrictEqual(extractNpmArgs(recordedCalls[0]), ['link'])
+
+      assert.strictEqual(recordedCalls[1].options.shell, false)
+      assert.strictEqual(
+        path.resolve(recordedCalls[1].options.cwd),
+        path.resolve(__dirname, '../'),
+      )
+      assert.deepStrictEqual(extractNpmArgs(recordedCalls[1]), [
+        'install',
+        pluginDir,
+      ])
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true })
+    }
   })
 })
