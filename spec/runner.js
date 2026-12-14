@@ -28,8 +28,8 @@ function decodeUTF8(decode) {
 
 function cleanup() {
     try {
-        fs.rmSync('./test-app',{ recursive: true});
-        fs.rmSync('./test-template-app',{ recursive: true});
+        fs.rmSync('./test-app', { recursive: true, force: true });
+        fs.rmSync('./test-template-app', { recursive: true, force: true });
     }
     catch(err) {
         // ignore
