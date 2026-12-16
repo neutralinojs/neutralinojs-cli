@@ -212,7 +212,10 @@ module.exports.bundleApp = async (options = {}) => {
             utils.log('Creating MacOS app bundles...');
             for(let macBinary of Object.values(constants.files.binaries.darwin)) {
                 macBinary = hostproject.hasHostProject() ? `bin/${macBinary}` : macBinary.replace('neutralino', binaryName);
-                fs.renameSync(`${buildDir}/${binaryName}/${macBinary}`, `${buildDir}/${binaryName}/${macBinary}.app`);
+                const macBinaryPath = `${buildDir}/${binaryName}/${macBinary}`;
+                if (fs.existsSync(macBinaryPath)) {
+                    fs.renameSync(macBinaryPath, `${macBinaryPath}.app`);
+                }
             }
         }
 

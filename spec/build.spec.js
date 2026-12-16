@@ -59,6 +59,49 @@ describe('Run neu build command and its options', () => {
                 output.data.includes('Copying storage data'));
             assert.ok(storageSnapshot.includes('.storage'));
         });
+        it('creates macOS app bundles when all macOS binaries are present', async() => {
+            let output = runner.run('neu build --macos-bundle --clean');
+            const binaries = fs.readdirSync('./dist/test-app/');
+
+            assert.equal(output.error, null);
+            assert.equal(output.status, 0);
+            assert.ok(typeof output.data == 'string');
+            assert.ok(output.data.includes('Application package was generated at the dist directory!') &&
+                output.data.includes('Creating MacOS app bundles...'));
+            assert.ok(binaries.includes('test-app-mac_x64.app') &&
+                binaries.includes('test-app-mac_arm64.app') &&
+                binaries.includes('test-app-mac_universal.app'));
+            assert.ok(!binaries.includes('test-app-mac_x64') &&
+                !binaries.includes('test-app-mac_arm64') &&
+                !binaries.includes('test-app-mac_universal'));
+            assert.ok(!fs.existsSync('./.tmp'));
+        });
+        it('creates macOS app bundles when some macOS binaries are missing', async() => {
+            const macX64Path = './bin/neutralino-mac_x64';
+            const backupPath = './neutralino-mac_x64.bak';
+            fs.renameSync(macX64Path, backupPath);
+
+            try {
+                let output = runner.run('neu build --macos-bundle --clean');
+                const binaries = fs.readdirSync('./dist/test-app/');
+
+                assert.equal(output.error, null);
+                assert.equal(output.status, 0);
+                assert.ok(typeof output.data == 'string');
+                assert.ok(output.data.includes('Application package was generated at the dist directory!') &&
+                    output.data.includes('Creating MacOS app bundles...'));
+                assert.ok(!binaries.includes('test-app-mac_x64') &&
+                    !binaries.includes('test-app-mac_x64.app'));
+                assert.ok(binaries.includes('test-app-mac_arm64.app') &&
+                    binaries.includes('test-app-mac_universal.app'));
+                assert.ok(!fs.existsSync('./.tmp'));
+            }
+            finally {
+                if (fs.existsSync(backupPath)) {
+                    fs.renameSync(backupPath, macX64Path);
+                }
+            }
+        });
     });
     after(() => {
         process.chdir('..');
