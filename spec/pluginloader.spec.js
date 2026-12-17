@@ -161,4 +161,81 @@ describe('pluginloader command injection protection', () => {
       fs.rmSync(tmpRoot, { recursive: true, force: true })
     }
   })
+
+  it('does not modify config when add() npm installation fails', async () => {
+    childProcess.execFile = (file, args, options, callback) => {
+      recordedCalls.push({ file, args, options })
+      if (typeof options === 'function') {
+        callback = options
+      }
+      callback(new Error('install failed'), '', 'npm ERR! 404 Not Found')
+    }
+
+    await assert.rejects(
+      () => pluginloader.add('nonexistent-plugin'),
+      /npm ERR! 404 Not Found/,
+    )
+    assert.strictEqual(recordedCalls.length, 1)
+    assert.deepStrictEqual(storedPlugins, [])
+  })
+
+  it('does not modify config when remove() npm uninstallation fails', async () => {
+    storedPlugins = ['@neutralinojs/appify']
+    childProcess.execFile = (file, args, options, callback) => {
+      recordedCalls.push({ file, args, options })
+      if (typeof options === 'function') {
+        callback = options
+      }
+      callback(new Error('uninstall failed'), '', 'npm ERR! uninstall error')
+    }
+
+    await assert.rejects(
+      () => pluginloader.remove('@neutralinojs/appify'),
+      /npm ERR! uninstall error/,
+    )
+    assert.strictEqual(recordedCalls.length, 1)
+    assert.deepStrictEqual(storedPlugins, ['@neutralinojs/appify'])
+  })
+
+  it('validates plugin names and uses shell: false in removeTest()', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'neu remove test '))
+    const badDir = path.join(tmpRoot, 'bad-plugin')
+    const goodDir = path.join(tmpRoot, 'good-plugin')
+    fs.mkdirSync(badDir, { recursive: true })
+    fs.mkdirSync(goodDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(badDir, 'package.json'),
+      JSON.stringify({ name: 'bad; rm -rf /', version: '1.0.0' }),
+    )
+    fs.writeFileSync(
+      path.join(goodDir, 'package.json'),
+      JSON.stringify({ name: 'valid-test-plugin', version: '1.0.0' }),
+    )
+    storedPlugins = ['bad; rm -rf /', 'valid-test-plugin']
+
+    try {
+      await assert.rejects(
+        () => pluginloader.removeTest(badDir),
+        /Invalid plugin name:/,
+      )
+      assert.strictEqual(recordedCalls.length, 0)
+
+      await pluginloader.removeTest(goodDir)
+      assert.strictEqual(recordedCalls.length, 2)
+      assert.strictEqual(recordedCalls[0].options.shell, false)
+      assert.deepStrictEqual(extractNpmArgs(recordedCalls[0]), [
+        'rm',
+        '-g',
+        'valid-test-plugin',
+      ])
+      assert.strictEqual(recordedCalls[1].options.shell, false)
+      assert.deepStrictEqual(extractNpmArgs(recordedCalls[1]), [
+        'uninstall',
+        'valid-test-plugin',
+      ])
+      assert.deepStrictEqual(storedPlugins, ['bad; rm -rf /'])
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true })
+    }
+  })
 })

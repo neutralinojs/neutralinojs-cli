@@ -140,6 +140,7 @@ module.exports.addTest = async (pluginPath) => {
     utils.error('Your plugin has no name. Please add name in package.json');
     process.exit(1);
   }
+  validatePluginName(pluginName);
 
   let plugins = [];
   if (config.has('plugins')) plugins = config.get('plugins');
