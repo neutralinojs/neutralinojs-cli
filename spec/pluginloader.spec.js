@@ -9,18 +9,23 @@ describe('pluginloader command injection protection', () => {
   const originalExecFile = childProcess.execFile
   let recordedCalls = []
   let storedPlugins = []
+  let execFileImpl
   let pluginloader
 
   beforeEach(() => {
     recordedCalls = []
     storedPlugins = []
+    execFileImpl = (file, args, options, callback) => {
+      callback(null, '', '')
+    }
 
     childProcess.execFile = (file, args, options, callback) => {
       recordedCalls.push({ file, args, options })
       if (typeof options === 'function') {
         callback = options
+        options = {}
       }
-      callback(null, '', '')
+      execFileImpl(file, args, options, callback)
     }
 
     delete require.cache[pluginloaderPath]
@@ -163,11 +168,7 @@ describe('pluginloader command injection protection', () => {
   })
 
   it('does not modify config when add() npm installation fails', async () => {
-    childProcess.execFile = (file, args, options, callback) => {
-      recordedCalls.push({ file, args, options })
-      if (typeof options === 'function') {
-        callback = options
-      }
+    execFileImpl = (file, args, options, callback) => {
       callback(new Error('install failed'), '', 'npm ERR! 404 Not Found')
     }
 
@@ -181,11 +182,7 @@ describe('pluginloader command injection protection', () => {
 
   it('does not modify config when remove() npm uninstallation fails', async () => {
     storedPlugins = ['@neutralinojs/appify']
-    childProcess.execFile = (file, args, options, callback) => {
-      recordedCalls.push({ file, args, options })
-      if (typeof options === 'function') {
-        callback = options
-      }
+    execFileImpl = (file, args, options, callback) => {
       callback(new Error('uninstall failed'), '', 'npm ERR! uninstall error')
     }
 
