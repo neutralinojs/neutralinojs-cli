@@ -1,13 +1,57 @@
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
-const { promisify } = require('util');
-const execAsync = promisify(exec);
+const { execFile } = require('child_process');
 const package = require('../../package.json');
 const NEU_ROOT = path.join(__dirname, '../../');
 const Configstore = require('configstore');
 const config = new Configstore(package.name);
 const utils = require('../utils');
+
+const VALID_NPM_PACKAGE_REGEX =
+  /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[A-Za-z0-9._-]+)?$/;
+
+const validatePluginName = (pluginName) => {
+  if (typeof pluginName !== 'string' || !VALID_NPM_PACKAGE_REGEX.test(pluginName)) {
+    throw new Error(`Invalid plugin name: ${pluginName}`);
+  }
+  return pluginName;
+};
+
+const resolveNpmCommand = (args) => {
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  const npmCli = candidates.find(
+    (candidate) => candidate && candidate.endsWith('.js') && fs.existsSync(candidate)
+  );
+  if (npmCli) {
+    return { command: process.execPath, commandArgs: [npmCli, ...args] };
+  }
+  if (process.platform !== 'win32') {
+    return { command: 'npm', commandArgs: args };
+  }
+  throw new Error('Unable to locate npm-cli.js for safe execution without a shell.');
+};
+
+const runNpm = (args, cwd) => {
+  return new Promise((resolve, reject) => {
+    let command;
+    let commandArgs;
+    try {
+      ({ command, commandArgs } = resolveNpmCommand(args));
+    } catch (err) {
+      return reject(err.message);
+    }
+    execFile(command, commandArgs, { cwd, shell: false }, (err, stdout, stderr) => {
+      if (err) {
+        return reject(stderr || err.message);
+      }
+      resolve(stdout);
+    });
+  });
+};
 
 module.exports.registerPlugins = async (program, modules) => {
     if(!config.has('plugins'))
@@ -35,20 +79,25 @@ module.exports.registerPlugins = async (program, modules) => {
 
 let add = (pluginName) => {
     return new Promise((resolve, reject) => {
+        try {
+            validatePluginName(pluginName);
+        }
+        catch (err) {
+            return reject(err.message);
+        }
         let plugins = [];
         if(config.has('plugins'))
             plugins = config.get('plugins');
         if(!isPluginInstalled(pluginName)) {
-            exec(`cd ${NEU_ROOT} && npm install ${pluginName}`, (err, stdout, stderr) => {
-                if(err) {
-                    return reject(stderr);
-                }
-                if(!plugins.includes(pluginName)) {
-                    plugins.push(pluginName);
-                    config.set('plugins', plugins);
-                }
-                resolve();
-            });
+            runNpm(['install', pluginName], NEU_ROOT)
+                .then(() => {
+                    if(!plugins.includes(pluginName)) {
+                        plugins.push(pluginName);
+                        config.set('plugins', plugins);
+                    }
+                    resolve();
+                })
+                .catch(reject);
         }
         else {
             reject(`${pluginName} is already installed!`);
@@ -91,6 +140,7 @@ module.exports.addTest = async (pluginPath) => {
     utils.error('Your plugin has no name. Please add name in package.json');
     process.exit(1);
   }
+  validatePluginName(pluginName);
 
   let plugins = [];
   if (config.has('plugins')) plugins = config.get('plugins');
@@ -100,8 +150,8 @@ module.exports.addTest = async (pluginPath) => {
   }
 
   try {
-    await execAsync(`cd ${pluginPath} && npm link`);
-    await execAsync(`cd ${NEU_ROOT} && npm install ${pluginPath}`);
+    await runNpm(['link'], pluginPath);
+    await runNpm(['install', pluginPath], NEU_ROOT);
 
     if (!plugins.includes(pluginName)) {
       plugins.push(pluginName);
@@ -148,10 +198,9 @@ module.exports.removeTest = async (pluginPath) => {
   }
 
   try {
-    
-    await execAsync(`npm rm -g ${pluginName}`);
-
-    await execAsync(`cd ${NEU_ROOT} && npm uninstall ${pluginName}`);
+    validatePluginName(pluginName);
+    await runNpm(['rm', '-g', pluginName]);
+    await runNpm(['uninstall', pluginName], NEU_ROOT);
 
     plugins.splice(plugins.indexOf(pluginName), 1);
     config.set('plugins', plugins);
@@ -163,20 +212,23 @@ module.exports.removeTest = async (pluginPath) => {
 
 module.exports.remove = (pluginName, uninstallSuccessCallback) => {
     return new Promise((resolve, reject) => {
+        try {
+            validatePluginName(pluginName);
+        }
+        catch (err) {
+            return reject(err.message);
+        }
         let plugins = [];
         if(config.has('plugins'))
             plugins = config.get('plugins');
         if(plugins.includes(pluginName)) {
-            exec(`cd ${NEU_ROOT} && npm uninstall --save ${pluginName}`, (err, stdout, stderr) => {
-                if (err) {
-                    reject(stderr);
-                }
-                else {
+            runNpm(['uninstall', '--save', pluginName], NEU_ROOT)
+                .then(() => {
                     plugins.splice(plugins.indexOf(pluginName), 1);
                     config.set('plugins', plugins);
                     resolve();
-                }
-            });
+                })
+                .catch(reject);
         }
         else {
             reject(`Unable to find ${pluginName}!`);
