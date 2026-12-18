@@ -44,9 +44,9 @@ async function createAsarFile() {
     await fse.copy(`${constants.files.configFile}`, `.tmp/neutralino.config.json`, { overwrite: true });
     
     if (clientLibrary) {
-        let typesFile = clientLibrary.replace(/.js$/, '.d.ts');
+        const typesFile = clientLibrary.replace(/\.m?js$/, '.d.ts');
         await fse.copy(`./${clientLibrary}`, `.tmp/${clientLibrary}`, { overwrite: true });
-        if (fs.existsSync(`.tmp/${typesFile}`)) {
+        if (typesFile !== clientLibrary && fs.existsSync(`.tmp/${typesFile}`)) {
             fse.removeSync(`.tmp/${typesFile}`);
         }
     }
