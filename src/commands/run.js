@@ -17,6 +17,13 @@ module.exports.register = (program) => {
     program
         .command('run')
         .description('fetches config from neutralino.config.json & runs the app')
+        .addHelpText('after', [
+            '',
+            'Resource errors (NE_RS_UNBLDRE):',
+            '  If a required file is missing, check its path relative to documentRoot',
+            '  in neutralino.config.json. Browsers may also request optional files',
+            '  such as favicon.ico or .well-known/appspecific/com.chrome.devtools.json.'
+        ].join('\n'))
         .option('--disable-auto-reload')
         .option('--arch <arch>')
         .action(async (command) => {
