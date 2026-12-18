@@ -2,9 +2,11 @@ const editJsonFile = require('edit-json-file');
 const constants = require('../constants');
 
 const getConfigFile = () => {
-    let argIndex = process.argv.indexOf('--config-file');
-    if (argIndex !== -1 && process.argv[argIndex + 1]) {
-        return process.argv[argIndex + 1];
+    const separator = process.argv.indexOf('--');
+    const args = separator === -1 ? process.argv : process.argv.slice(0, separator);
+    const argIndex = args.indexOf('--config-file');
+    if (argIndex !== -1 && args[argIndex + 1]) {
+        return args[argIndex + 1];
     }
     return constants.files.configFile;
 };
