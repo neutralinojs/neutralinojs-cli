@@ -6,6 +6,9 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 
 ## Unreleased
 
+### Bugfixes/improvements
+- Fix the `neu build` crash when the app config has no `modes.window` section
+
 ## v11.8.0
 
 ### Core: Runner
