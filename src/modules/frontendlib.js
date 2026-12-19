@@ -28,7 +28,10 @@ async function makeClientLibUrl(port) {
     if(clientLib) {
         clientLib = '/' + clientLib;
         if(configObj.documentRoot) {
-            clientLib = clientLib.replace(configObj.documentRoot, '/');
+            const root = configObj.documentRoot.replace(/^\/+|\/+$/g, '');
+            if(clientLib.startsWith('/' + root + '/')) {
+                clientLib = clientLib.slice(root.length + 1);
+            }
         }
         url += clientLib;
     }
