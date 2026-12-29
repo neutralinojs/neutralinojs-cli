@@ -6,6 +6,9 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 
 ## Unreleased
 
+### Bugfixes/improvements
+- Preserve unchanged extension symlinks when rebuilding an app bundle.
+
 ## v11.8.0
 
 ### Core: Runner
