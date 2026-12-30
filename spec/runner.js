@@ -1,13 +1,13 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 
-function run(command) {
+function run(command, options = {}) {
     let output = null;
     let err = null;
     let statusCode = 0;
 
     try {
-        output = execSync(command);
+        output = execSync(command, options);
     }
     catch(error) {
         statusCode = error.status;
@@ -28,8 +28,9 @@ function decodeUTF8(decode) {
 
 function cleanup() {
     try {
-        fs.rmSync('./test-app',{ recursive: true});
-        fs.rmSync('./test-template-app',{ recursive: true});
+        fs.rmSync('./test-app',{ recursive: true, force: true });
+        fs.rmSync('./test-template-app',{ recursive: true, force: true });
+        fs.rmSync('./test-current-dir', { recursive: true, force: true });
     }
     catch(err) {
         // ignore
