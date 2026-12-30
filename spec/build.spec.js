@@ -46,6 +46,18 @@ describe('Run neu build command and its options', () => {
                 output.data.includes('Making app bundle ZIP file'));
             assert.ok(applicationBundle.includes('test-app-release.zip'));
         });
+        it('does not include the resources.neu file in bundles made with embedded resources', async() => {
+            let output = runner.run('neu build --release --embed-resources');
+            const binaries = fs.readdirSync('./dist/test-app/');
+            // File names are stored uncompressed in ZIP files
+            const releaseZip = fs.readFileSync('./dist/test-app-release.zip');
+
+            assert.equal(output.error, null);
+            assert.equal(output.status, 0);
+            assert.ok(!binaries.includes('resources.neu'));
+            assert.ok(releaseZip.includes('test-app-linux_x64'));
+            assert.ok(!releaseZip.includes('resources.neu'));
+        });
         it('copies the current snapshot of the Neutralinojs storage to the application bundle', async() => {
             runner.run(' mkdir .storage') // .storage doesn't exist by default in the template
             let output = runner.run('neu build --copy-storage');

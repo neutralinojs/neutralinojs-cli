@@ -6,6 +6,9 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 
 ## Unreleased
 
+### Bugfixes/improvements
+- Remove `resources.neu` before making the release ZIP file when the `--embed-resources` option is used in the `neu build` command, and remove it from host project bundles too.
+
 ## v11.8.0
 
 ### Core: Runner
