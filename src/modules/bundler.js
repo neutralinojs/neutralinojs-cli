@@ -216,15 +216,16 @@ module.exports.bundleApp = async (options = {}) => {
             }
         }
 
+        if (options.embedResources) {
+            utils.clearDirectory(resourcePath);
+        }
+
         if (options.release) {
             utils.log('Making app bundle ZIP file...');
             await zl.archiveFolder(`${buildDir}/${binaryName}`, `${buildDir}/${binaryName}-release.zip`);
         }
-      
+
         utils.clearDirectory('.tmp');
-        if (options.embedResources) {
-            utils.clearDirectory(`${buildDir}/${binaryName}/${constants.files.resourceFile}`);
-        }
     }
     catch (e) {
         utils.error(e.message.replace(/^Error: /g, ''));
