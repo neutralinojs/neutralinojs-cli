@@ -74,6 +74,29 @@ describe('Run neu build command and its options', () => {
             assert.ok(output.data.includes('Application package was generated at the dist directory!'));
             assert.ok(fs.readdirSync('./dist/test-app').includes('resources.neu'));
         });
+        it('strips .d.ts type definitions when clientLibrary uses a .mjs extension', async() => {
+            const asar = require('@electron/asar');
+            const configFile = 'neutralino.config.json';
+            const originalConfig = fs.readFileSync(configFile, 'utf8');
+            const config = JSON.parse(originalConfig);
+            const mjsPath = 'resources/js/neutralino.mjs';
+            const dtsPath = 'resources/js/neutralino.d.ts';
+
+            fs.writeFileSync(mjsPath, 'export default {};\n');
+            fs.writeFileSync(dtsPath, 'export {};\n');
+            config.cli.clientLibrary = `/${mjsPath}`;
+            fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+
+            let output = runner.run('neu build');
+            fs.writeFileSync(configFile, originalConfig);
+            fs.rmSync(mjsPath, { force: true });
+            fs.rmSync(dtsPath, { force: true });
+
+            assert.equal(output.error, null);
+            assert.equal(output.status, 0);
+            const packagedFiles = asar.listPackage('./dist/test-app/resources.neu');
+            assert.ok(!packagedFiles.some((file) => file.endsWith('neutralino.d.ts')));
+        });
     });
     after(() => {
         process.chdir('..');
