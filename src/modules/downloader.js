@@ -202,7 +202,16 @@ module.exports.downloadTemplate = (template) => {
                 utils.log('Extracting template zip file...');
                 zl.extract(zipFilename, '.tmp/')
                     .then(() => {
-                        fse.copySync(`.tmp/${getRepoNameFromTemplate(template)}-main`, '.');
+                        fse.copySync(`.tmp/${getRepoNameFromTemplate(template)}-main`, '.', {
+                            filter: (src) => {
+                        const normalizedPath = src.replace(/\\/g, '/');
+                        return !normalizedPath.endsWith('/.github/FUNDING.yml');
+    }
+});
+                if (fse.existsSync('.github') && fse.readdirSync('.github').length === 0) {
+                fse.rmdirSync('.github');
+                }
+
                         utils.clearDirectory('.tmp');
                         resolve();
                     })
