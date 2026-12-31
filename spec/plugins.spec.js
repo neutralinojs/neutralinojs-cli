@@ -43,6 +43,14 @@ describe('Run neu plugins command and its options', () => {
             assert.ok(output.data.includes('neu: INFO @neutralinojs/appify was uninstalled!'));
         });
     });
+    describe('Test neu plugins --remove --test with a plugin name', () => {
+        it('removes an installed plugin by name', async() => {
+            runner.run('neu plugins --add @neutralinojs/appify');
+            let output = runner.run('neu plugins --remove @neutralinojs/appify --test');
+
+            assert.ok(output.data.includes('was uninstalled!'));
+        });
+    });
     describe('Test neu plugins --test with a relative path', () => {
         const pluginDir = 'test-local-plugin';
 

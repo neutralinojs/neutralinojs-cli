@@ -129,7 +129,10 @@ module.exports.removeTest = async (pluginPath) => {
     utils.error(`${pluginPath} is not a valid file path`);
     process.exit(1);
   } else {
-    packageJson = require(path.resolve(pluginPath, 'package.json'));
+    // a folder needs an absolute path, a plugin name must stay a module name
+    packageJson = require(statsObj
+      ? path.resolve(pluginPath, 'package.json')
+      : path.join(pluginPath, 'package.json'));
     if (!packageJson) {
       utils.error('Cannot find package.json file');
       process.exit(1);
