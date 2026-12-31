@@ -7,6 +7,7 @@ rename `Unreleased` topic with the new version tag. Finally, create a new `Unrel
 ## Unreleased
 
 ### Bugfixes/improvements
+- Fix the `neu build` crash when the app config has no `modes.window` section
 - Fix the auto-reload file watcher skipping files and directories whose names end with `log` (e.g., `blog`, `catalog`) by matching only the `.log` extension in the default exclusion list.
 
 ## v11.8.0

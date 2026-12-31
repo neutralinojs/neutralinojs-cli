@@ -59,6 +59,21 @@ describe('Run neu build command and its options', () => {
                 output.data.includes('Copying storage data'));
             assert.ok(storageSnapshot.includes('.storage'));
         });
+        it('builds an app whose config has no modes.window section', async() => {
+            const configFile = 'neutralino.config.json';
+            const originalConfig = fs.readFileSync(configFile, 'utf8');
+            const config = JSON.parse(originalConfig);
+            delete config.modes.window;
+            fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+
+            let output = runner.run('neu build');
+            fs.writeFileSync(configFile, originalConfig);
+
+            assert.equal(output.error, null);
+            assert.equal(output.status, 0);
+            assert.ok(output.data.includes('Application package was generated at the dist directory!'));
+            assert.ok(fs.readdirSync('./dist/test-app').includes('resources.neu'));
+        });
     });
     after(() => {
         process.chdir('..');

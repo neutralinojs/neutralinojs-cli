@@ -18,7 +18,8 @@ async function createAsarFile() {
     const extensionsDir = utils.trimPath(configObj.cli.extensionsPath);
     const clientLibrary = configObj.cli.clientLibrary ? utils.trimPath(configObj.cli.clientLibrary)
         : null;
-    const icon = utils.trimPath(configObj.modes.window.icon);
+    const icon = configObj.modes && configObj.modes.window
+        ? utils.trimPath(configObj.modes.window.icon) : null;
     const binaryName = configObj.cli.binaryName;
     const buildDir = configObj.cli.distributionPath ? utils.trimPath(configObj.cli.distributionPath) : 'dist';
 
