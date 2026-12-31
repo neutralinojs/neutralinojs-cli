@@ -9,6 +9,20 @@ const Configstore = require('configstore');
 const config = new Configstore(package.name);
 const utils = require('../utils');
 
+const readPluginPackage = (pluginPath) => {
+    const packageJsonPath = path.join(pluginPath, 'package.json');
+    try {
+        return JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+    } catch (e) {
+        if (e.code === 'ENOENT') {
+            utils.error('Cannot find package.json file');
+        } else {
+            utils.error(`Unable to parse package.json file: ${e.message}`);
+        }
+        process.exit(1);
+    }
+};
+
 module.exports.registerPlugins = async (program, modules) => {
     if(!config.has('plugins'))
         return;
@@ -67,97 +81,83 @@ let isPluginInstalled = (pluginName) => {
 }
 
 module.exports.addTest = async (pluginPath) => {
-  let statsObj;
-  try {
-    statsObj = fs.statSync(pluginPath);
-  } catch (e) {
-    utils.error(`${e.message}`);
-    process.exit(1);
-  }
-
-  if (!statsObj.isDirectory() || !fs.existsSync(pluginPath)) {
-    utils.error(`${pluginPath} is not a valid path`);
-    process.exit(1);
-  }
-
-  const packageJson = require(path.join(pluginPath, 'package.json'));
-  if (!packageJson) {
-    utils.error('Cannot find package.json file');
-    process.exit(1);
-  }
-
-  const pluginName = packageJson.name;
-  if (!pluginName) {
-    utils.error('Your plugin has no name. Please add name in package.json');
-    process.exit(1);
-  }
-
-  let plugins = [];
-  if (config.has('plugins')) plugins = config.get('plugins');
-
-  if (isPluginInstalled(pluginName)) {
-    throw `${pluginName} is already installed!`;
-  }
-
-  try {
-    await execAsync(`cd ${pluginPath} && npm link`);
-    await execAsync(`cd ${NEU_ROOT} && npm install ${pluginPath}`);
-
-    if (!plugins.includes(pluginName)) {
-      plugins.push(pluginName);
-      config.set('plugins', plugins);
+    const resolvedPath = path.resolve(pluginPath);
+    let statsObj;
+    try {
+        statsObj = fs.statSync(pluginPath);
+    } catch (e) {
+        utils.error(`${e.message}`);
+        process.exit(1);
     }
-  } catch (e) {
-    throw e.stderr || e;
-  }
+
+    if (!statsObj.isDirectory()) {
+        utils.error(`${pluginPath} is not a valid path`);
+        process.exit(1);
+    }
+
+    const packageJson = readPluginPackage(resolvedPath);
+    const pluginName = packageJson.name;
+    if (!pluginName) {
+        utils.error('Your plugin has no name. Please add name in package.json');
+        process.exit(1);
+    }
+
+    let plugins = [];
+    if (config.has('plugins')) plugins = config.get('plugins');
+
+    if (isPluginInstalled(pluginName)) {
+        throw `${pluginName} is already installed!`;
+    }
+
+    try {
+        await execAsync('npm link', { cwd: resolvedPath });
+        await execAsync(`npm install "${resolvedPath}"`, { cwd: NEU_ROOT });
+
+        if (!plugins.includes(pluginName)) {
+            plugins.push(pluginName);
+            config.set('plugins', plugins);
+        }
+    } catch (e) {
+        throw e.stderr || e;
+    }
 };
 
 
 
 module.exports.removeTest = async (pluginPath) => {
-  let pluginName, packageJson, statsObj;
+    const resolvedPath = path.resolve(pluginPath);
+    let pluginName = pluginPath;
 
-  try {
-    statsObj = fs.statSync(pluginPath);
-  } catch (e) {
-    pluginName = pluginPath;
-  }
+    if (fs.existsSync(resolvedPath)) {
+        if (!fs.statSync(resolvedPath).isDirectory()) {
+            utils.error(`${pluginPath} is not a valid file path`);
+            process.exit(1);
+        }
 
-  if (!pluginName && (!statsObj || !statsObj.isDirectory() || !fs.existsSync(pluginPath))) {
-    utils.error(`${pluginPath} is not a valid file path`);
-    process.exit(1);
-  } else {
-    packageJson = require(path.join(pluginPath, 'package.json'));
-    if (!packageJson) {
-      utils.error('Cannot find package.json file');
-      process.exit(1);
+        pluginName = readPluginPackage(resolvedPath).name;
+        if (!pluginName) {
+            utils.error('Your plugin has no name. Please add name in package.json');
+            process.exit(1);
+        }
     }
 
-    pluginName = packageJson.name;
-    if (!pluginName) {
-      utils.error('Your plugin has no name. Please add name in package.json');
-      process.exit(1);
+    let plugins = [];
+    if (config.has('plugins')) plugins = config.get('plugins');
+
+    if (!plugins.includes(pluginName)) {
+        throw `Unable to find ${pluginName}!`;
     }
-  }
 
-  let plugins = [];
-  if (config.has('plugins')) plugins = config.get('plugins');
+    try {
+        await execAsync(`npm rm -g ${pluginName}`);
 
-  if (!plugins.includes(pluginName)) {
-    throw `Unable to find ${pluginName}!`;
-  }
+        await execAsync(`npm uninstall ${pluginName}`, { cwd: NEU_ROOT });
 
-  try {
-    
-    await execAsync(`npm rm -g ${pluginName}`);
-
-    await execAsync(`cd ${NEU_ROOT} && npm uninstall ${pluginName}`);
-
-    plugins.splice(plugins.indexOf(pluginName), 1);
-    config.set('plugins', plugins);
-  } catch (e) {
-    throw e.stderr || e;
-  }
+        plugins.splice(plugins.indexOf(pluginName), 1);
+        config.set('plugins', plugins);
+    } catch (e) {
+        throw e.stderr || e;
+    }
 };
 
 
