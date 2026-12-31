@@ -68,6 +68,8 @@ let isPluginInstalled = (pluginName) => {
 
 module.exports.addTest = async (pluginPath) => {
   let statsObj;
+  // require() and npm (run from NEU_ROOT) both need an absolute path
+  pluginPath = path.resolve(pluginPath);
   try {
     statsObj = fs.statSync(pluginPath);
   } catch (e) {
@@ -100,8 +102,8 @@ module.exports.addTest = async (pluginPath) => {
   }
 
   try {
-    await execAsync(`cd ${pluginPath} && npm link`);
-    await execAsync(`cd ${NEU_ROOT} && npm install ${pluginPath}`);
+    await execAsync('npm link', { cwd: pluginPath });
+    await execAsync(`npm install "${pluginPath}"`, { cwd: NEU_ROOT });
 
     if (!plugins.includes(pluginName)) {
       plugins.push(pluginName);
@@ -127,7 +129,10 @@ module.exports.removeTest = async (pluginPath) => {
     utils.error(`${pluginPath} is not a valid file path`);
     process.exit(1);
   } else {
-    packageJson = require(path.join(pluginPath, 'package.json'));
+    // a folder needs an absolute path, a plugin name must stay a module name
+    packageJson = require(statsObj
+      ? path.resolve(pluginPath, 'package.json')
+      : path.join(pluginPath, 'package.json'));
     if (!packageJson) {
       utils.error('Cannot find package.json file');
       process.exit(1);
