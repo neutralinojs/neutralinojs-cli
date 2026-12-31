@@ -107,16 +107,19 @@ module.exports.runCommand = (commandKey) => {
     let frontendLib = configObj.cli ? configObj.cli.frontendLibrary : undefined;
 
     if(frontendLib && frontendLib.projectPath && frontendLib[commandKey]) {
-        return new Promise((resolve) => {
-            let projectPath = utils.trimPath(frontendLib.projectPath);
-            let cmd = frontendLib[commandKey];
+        let projectPath = utils.trimPath(frontendLib.projectPath);
+        let cmd = frontendLib[commandKey];
 
-            utils.log(`Running ${commandKey}: ${cmd}...`);
-            const proc = spawnCommand(cmd, { stdio: 'inherit', cwd: projectPath });
-            spawnedCommands.add(proc);
+        utils.log(`Running ${commandKey}: ${cmd}...`);
+        const proc = spawnCommand(cmd, { stdio: 'inherit', cwd: projectPath });
+        spawnedCommands.add(proc);
+        proc.once('close', () => spawnedCommands.delete(proc));
+        if (commandKey === 'buildCommand') {
+            return utils.waitForBuildCommand(proc, 'frontendLibrary');
+        }
+        return new Promise((resolve) => {
             proc.on('exit', (code) => {
                 utils.log(`frontendlib: ${commandKey} completed ${code != null ? ('with exit code: ' + code): ''}`);
-                spawnedCommands.delete(proc)
                 resolve();
             });
         });

@@ -12,13 +12,16 @@ module.exports.runCommand = async (commandKey) => {
   let hostProject = configObj.cli ? configObj.cli.hostProject : undefined;
 
   if(hostProject && hostProject.projectPath && hostProject[commandKey]) {
+      let projectPath = utils.trimPath(hostProject.projectPath);
+      let cmd = hostProject[commandKey];
+
+      utils.log(`Running ${commandKey}: ${cmd}...`);
+
+      const proc = spawnCommand(cmd, { stdio: 'inherit', cwd: projectPath});
+      if (commandKey === 'buildCommand') {
+          return utils.waitForBuildCommand(proc, 'hostProject');
+      }
       return new Promise((resolve) => {
-          let projectPath = utils.trimPath(hostProject.projectPath);
-          let cmd = hostProject[commandKey];
-
-          utils.log(`Running ${commandKey}: ${cmd}...`);
-
-          const proc = spawnCommand(cmd, { stdio: 'inherit', cwd: projectPath});
           proc.on('exit', (code) => {
               utils.log(`hostproject: ${commandKey} completed with exit code: ${code}`);
               resolve();

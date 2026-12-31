@@ -87,7 +87,23 @@ let filterFiles = (src, pattern) => {
     return !found;
 }
 
+function waitForBuildCommand(proc, project) {
+    return new Promise((resolve, reject) => {
+        proc.once('error', reject);
+        proc.once('exit', (code, signal) => {
+            if (code === 0) {
+                log(`${project}: buildCommand completed with exit code: 0`);
+                resolve();
+                return;
+            }
+            const reason = signal ? `signal ${signal}` : `exit code ${code}`;
+            reject(new Error(`${project} buildCommand failed with ${reason}`));
+        });
+    });
+}
+
 module.exports = {
+    waitForBuildCommand,
     error,
     isNeutralinojsProject,
     getFiglet,
