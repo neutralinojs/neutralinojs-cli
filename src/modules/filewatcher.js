@@ -24,7 +24,7 @@ function startFileWatcher() {
         '(^|[\\/\\\\])\\..', // dot files
         'node_modules.*',
         '^bin.*',
-        '.*.log$'
+        '.*\\.log$'
     ];
 
     if (configObj && configObj.cli && configObj.cli.autoReloadExclude) {
