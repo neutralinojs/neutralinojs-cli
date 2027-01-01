@@ -3,6 +3,7 @@ const png2icons = require('png2icons');
 const path = require('path');
 
 const config = require('./config');
+const utils = require('../utils');
 // 1033 means "English (United States)" locale in Windows
 const EN_US = 1033;
 
@@ -82,7 +83,7 @@ const patchWindowsExecutable = async (src) => {
     }
 
     const iconPath = pickNotNullish(
-        configObj.applicationIcon,
+        utils.trimPath(configObj.applicationIcon),
         windowIcon,
         `${__dirname}/../../images/defaultIcon.png` // Default to a neutralinojs icon
     );
